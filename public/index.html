@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMS Empresarial Colombia — Código Corto &amp; Vonage</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="brand-icon" id="brandIcon">5D</div>
+      <div>
+        <h1 id="headerBrandTitle">SMS Empresarial Colombia</h1>
+        <p class="subtitle">Mensajería corporativa, cumplimiento Ley 2300 y gestión de envíos</p>
+      </div>
+    </div>
+    <div class="topbar-badges">
+      <span id="badgeShortCode" class="badge badge-primary">Remitente: 89024</span>
+      <span id="badgeProvider" class="badge badge-neutral">Simulador ($0)</span>
+      <button type="button" id="badgeBalanceBtn" class="badge badge-action" title="Consultar conexión y saldo del proveedor activo">Consultar saldo</button>
+      <span id="badgeLey2300" class="badge badge-ok">Verificando horario...</span>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="compose">Enviar SMS</button>
+    <button class="tab" data-tab="scheduled">Programados <span id="tabScheduledCount" class="tab-pill hidden">0</span></button>
+    <button class="tab" data-tab="contacts">Contactos y RNE</button>
+    <button class="tab" data-tab="templates">Plantillas</button>
+    <button class="tab" data-tab="history">Historial y Reportes</button>
+    <button class="tab" data-tab="settings">Configuración y API</button>
+  </nav>
+
+  <main class="container">
+    <section class="stats-grid" id="statsGrid">
+      <div class="stat-card">
+        <span class="stat-label">Contactos activos (Opt-in)</span>
+        <strong class="stat-value" id="statContacts">0</strong>
+        <span class="stat-sub" id="statContactsSub">0 totales</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">SMS enviados / simulados</span>
+        <strong class="stat-value" id="statSent">0</strong>
+        <span class="stat-sub" id="statSentSub">0 reales • 0 simulados</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Bloqueados (Ley 2300 / RNE)</span>
+        <strong class="stat-value" id="statBlocked">0</strong>
+        <span class="stat-sub" id="statFailedSub">0 fallidos</span>
+      </div>
+      <div class="stat-card stat-clickable" id="cardScheduledStat" title="Ver cola de envíos programados">
+        <span class="stat-label">Programados pendientes</span>
+        <strong class="stat-value" id="statScheduled">0</strong>
+        <span class="stat-sub">Cola automática Ley 2300</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Costo real acumulado</span>
+        <strong class="stat-value" id="statCost">$0</strong>
+        <span class="stat-sub" id="statCostSub">Tarifa estimada COP</span>
+      </div>
+    </section>
+
+    <!-- TAB: ENVIAR SMS -->
+    <section id="tab-compose" class="panel active">
+      <div class="compose-layout">
+        <div class="card">
+          <h2>Redactar mensaje corporativo</h2>
+          <form id="sendForm">
+            <div class="form-row">
+              <div class="field">
+                <label for="messageType">Tipo de SMS (Ley 2300)</label>
+                <select id="messageType">
+                  <option value="transactional">Transaccional 24/7 (OTP, pedidos, citas, alertas)</option>
+                  <option value="commercial">Comercial / Promocional (Horario Ley 2300 + RNE + frecuencia)</option>
+                  <option value="collection">Cobranza (Horario Ley 2300 + RNE + frecuencia)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="templateSelect">Cargar plantilla</label>
+                <select id="templateSelect">
+                  <option value="">-- Escribir mensaje libre --</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="field">
+                <label for="sendMode">Destinatarios</label>
+                <select id="sendMode">
+                  <option value="manual">Celular(es) manuales</option>
+                  <option value="contacts">Lista de contactos guardados</option>
+                </select>
+              </div>
+              <div class="field" id="manualPhoneWrap">
+                <label for="manualPhone">Celular Colombia (10 dígitos o +57)</label>
+                <input id="manualPhone" type="text" placeholder="3001234567 (o varios separados por coma)" value="3001234567" />
+              </div>
+              <div class="field hidden" id="contactTagWrap">
+                <label for="contactTagFilter">Filtrar por grupo</label>
+                <select id="contactTagFilter">
+                  <option value="ALL">Todos los contactos</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Selector individual de contactos -->
+            <div id="contactPickerWrap" class="contact-picker hidden">
+              <div class="picker-toolbar">
+                <input id="pickerSearch" type="text" placeholder="Buscar contacto por nombre o celular..." />
+                <div class="picker-actions">
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnPickAll">Sel. visibles</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnPickOptIn">Solo Opt-in</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnPickClear">Limpiar</button>
+                </div>
+              </div>
+              <div id="pickerList" class="picker-list"></div>
+              <div class="picker-footer">
+                <span id="pickerSummary" class="hint">0 contactos seleccionados</span>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="field">
+                <label for="varCode">Variable {{codigo}} (opcional)</label>
+                <input id="varCode" type="text" placeholder="482910" value="482910" />
+              </div>
+              <div class="field">
+                <label for="varRef">Variable {{referencia}} (opcional)</label>
+                <input id="varRef" type="text" placeholder="1042" value="1042" />
+              </div>
+            </div>
+
+            <div id="customVarsWrap" class="form-row hidden"></div>
+
+            <div class="field">
+              <div class="label-between">
+                <label for="smsText">Texto del SMS</label>
+                <span class="hint">Variables: <code>{{marca}}</code> <code>{{nombre}}</code> <code>{{codigo}}</code> <code>{{referencia}}</code></span>
+              </div>
+              <textarea id="smsText" rows="4" placeholder="{{marca}}: Hola {{nombre}}, tu codigo de verificacion es {{codigo}}."></textarea>
+            </div>
+
+            <div class="meter-bar">
+              <span>Codificación: <strong id="metaEncoding">GSM-7</strong></span>
+              <span>Caracteres: <strong id="metaLength">0 / 160</strong></span>
+              <span>Segmentos: <strong id="metaSegments">0</strong></span>
+              <span>Destinatarios: <strong id="metaRecipients">1</strong></span>
+              <span>Total est.: <strong id="metaCost">$0</strong></span>
+              <span>Confianza: <strong id="metaTrust">100%</strong></span>
+            </div>
+
+            <div id="analysisAlerts" class="alerts-box"></div>
+            <div id="ley2300Notice" class="notice-box"></div>
+
+            <!-- Opción de programación -->
+            <div class="schedule-box">
+              <label class="checkbox-inline">
+                <input type="checkbox" id="chkSchedule" />
+                <span>Programar envío para fecha y hora específica (hora Colombia)</span>
+              </label>
+              <div id="scheduleDateWrap" class="schedule-inputs hidden">
+                <input type="datetime-local" id="scheduleDateTime" />
+                <button type="button" class="btn btn-sm btn-secondary" id="btnFillNextWindow">Usar próxima ventana Ley 2300</button>
+              </div>
+            </div>
+
+            <div class="actions">
+              <button type="submit" class="btn btn-primary" id="btnSend">Enviar SMS</button>
+              <button type="button" class="btn btn-accent hidden" id="btnScheduleNextWindow">Programar próxima ventana Ley 2300</button>
+              <button type="button" class="btn btn-secondary" id="btnNormalizeAccents">Optimizar GSM-7 (mantiene ñ, é, ¿, ¡)</button>
+            </div>
+          </form>
+
+          <div id="sendResultBox" class="result-box hidden"></div>
+        </div>
+
+        <!-- VISTA PREVIA TELÉFONO -->
+        <aside class="phone-column">
+          <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <div class="phone-header">
+              <div class="phone-avatar" id="phoneAvatar">89</div>
+              <div>
+                <div class="phone-sender">
+                  <span id="phoneShortCode">89024</span>
+                  <span class="verified-chip" id="phoneVerifiedChip">Empresa 5D</span>
+                </div>
+                <div class="phone-sub" id="phoneSub">SMS • Red Móvil Colombia</div>
+              </div>
+            </div>
+            <div class="phone-body">
+              <div class="phone-time" id="phoneTime">Hoy • Hora Colombia</div>
+              <div class="sms-bubble" id="phonePreviewText">
+                Escribe un mensaje para ver cómo le llega a tu cliente.
+              </div>
+              <div class="phone-meta-chip" id="phoneMetaChip">GSM-7 • 1 segmento</div>
+            </div>
+            <div class="phone-footer">
+              <span>Mensaje corporativo • Vista previa real</span>
+            </div>
+          </div>
+
+          <div class="card trust-card">
+            <h3>Checklist de confianza</h3>
+            <ul>
+              <li>Identifica tu marca al inicio del mensaje.</li>
+              <li>Evita <code>bit.ly</code> o acortadores públicos (los bloquean en Colombia).</li>
+              <li>Respeta horarios y frecuencia semanal <strong>Ley 2300</strong> en campañas comerciales.</li>
+              <li><code>ñ</code>, <code>é</code>, <code>¿</code> y <code>¡</code> son válidos en GSM-7; solo <code>á/í/ó/ú</code> activan UCS-2.</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB: PROGRAMADOS -->
+    <section id="tab-scheduled" class="panel">
+      <div class="card">
+        <div class="label-between">
+          <div>
+            <h2>Envíos programados (Cola Ley 2300)</h2>
+            <p class="hint" id="scheduledWindowHint">Calculando próxima ventana comercial...</p>
+          </div>
+          <div class="actions">
+            <button class="btn btn-secondary btn-sm" id="btnProcessQueue">Procesar cola vencida</button>
+            <button class="btn btn-secondary btn-sm" id="btnRefreshScheduled">Actualizar</button>
+          </div>
+        </div>
+        <div class="table-wrap" style="margin-top:12px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Programado para (COT)</th>
+                <th>Tipo</th>
+                <th>Destinatarios</th>
+                <th>Mensaje</th>
+                <th>Estado</th>
+                <th>Resultado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="scheduledTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: CONTACTOS -->
+    <section id="tab-contacts" class="panel">
+      <div class="two-col">
+        <div class="card">
+          <div class="label-between">
+            <h2 id="contactFormTitle">Agregar contacto</h2>
+            <button type="button" class="btn btn-sm btn-secondary hidden" id="btnCancelContactEdit">Cancelar edición</button>
+          </div>
+          <form id="contactForm">
+            <input type="hidden" id="cEditId" value="" />
+            <div class="field">
+              <label for="cName">Nombre del cliente</label>
+              <input id="cName" type="text" required placeholder="Ej. Mariana Pérez" />
+            </div>
+            <div class="field">
+              <label for="cPhone">Celular Colombia</label>
+              <input id="cPhone" type="text" required placeholder="3001234567" />
+            </div>
+            <div class="field">
+              <label for="cTag">Etiqueta / Grupo</label>
+              <input id="cTag" type="text" placeholder="Clientes, VIP, Citas..." value="Clientes" />
+            </div>
+            <div class="checkbox-row">
+              <label><input id="cOptIn" type="checkbox" checked /> Autorizó recibir SMS (Opt-in)</label>
+              <label><input id="cRne" type="checkbox" /> Inscrito en RNE (excluir comerciales)</label>
+            </div>
+            <button class="btn btn-primary" type="submit" id="btnSaveContact">Guardar contacto</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Importación masiva (archivo CSV o lista pegada)</h2>
+          <p class="hint">Formato por línea: <code>Nombre, 3001234567, Grupo</code> o solo el número.</p>
+          <form id="importForm">
+            <div class="form-row">
+              <div class="field">
+                <label for="importTag">Etiqueta por defecto</label>
+                <input id="importTag" type="text" value="Importados" />
+              </div>
+              <div class="field">
+                <label for="importFile">Subir archivo (.csv / .txt)</label>
+                <input id="importFile" type="file" accept=".csv,.txt,text/csv,text/plain" />
+              </div>
+            </div>
+            <div class="field">
+              <textarea id="importText" rows="4" placeholder="Juan Castro, 3102223344&#10;Sofia Diaz, 3114445566, VIP"></textarea>
+            </div>
+            <button class="btn btn-secondary" type="submit">Importar contactos</button>
+          </form>
+          <div id="importResult" class="hint" style="margin-top:8px;"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
+        <div class="label-between" style="margin-bottom:12px;">
+          <h2>Directorio de clientes (<span id="contactsFilteredCount">0</span>)</h2>
+          <a class="btn btn-secondary btn-sm" href="/api/contacts/export" download="contactos-sms-colombia.csv">Exportar CSV</a>
+        </div>
+        <div class="filter-bar">
+          <input id="contactsSearch" type="text" placeholder="Buscar por nombre, celular o grupo..." />
+          <select id="contactsTagFilterList">
+            <option value="ALL">Todos los grupos</option>
+          </select>
+          <select id="contactsStatusFilter">
+            <option value="ALL">Todos los estados</option>
+            <option value="ACTIVE">Habilitados (Opt-in sin RNE)</option>
+            <option value="RNE">Excluidos RNE</option>
+            <option value="NO_OPTIN">Sin Opt-in</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Celular</th>
+                <th>Grupo</th>
+                <th>Opt-in</th>
+                <th>Excluido RNE</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="contactsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: PLANTILLAS -->
+    <section id="tab-templates" class="panel">
+      <div class="two-col">
+        <div class="card">
+          <div class="label-between">
+            <h2 id="tplFormTitle">Nueva plantilla</h2>
+            <button type="button" class="btn btn-sm btn-secondary hidden" id="btnCancelTplEdit">Cancelar edición</button>
+          </div>
+          <form id="templateForm">
+            <input type="hidden" id="tEditId" value="" />
+            <div class="field">
+              <label for="tName">Nombre de la plantilla</label>
+              <input id="tName" type="text" required placeholder="Ej. Confirmación de pago" />
+            </div>
+            <div class="field">
+              <label for="tType">Tipo</label>
+              <select id="tType">
+                <option value="transactional">Transaccional (24/7)</option>
+                <option value="commercial">Comercial (Ley 2300)</option>
+                <option value="collection">Cobranza (Ley 2300)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="tBody">Contenido</label>
+              <textarea id="tBody" rows="4" required placeholder="{{marca}}: Hola {{nombre}}, recibimos tu pago exitosamente."></textarea>
+            </div>
+            <button class="btn btn-primary" type="submit" id="btnSaveTpl">Guardar plantilla</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Plantillas guardadas</h2>
+          <div id="templatesList" class="stack-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: HISTORIAL Y REPORTES -->
+    <section id="tab-history" class="panel">
+      <div class="card" style="margin-bottom:16px;">
+        <h2>Resumen y distribución de envíos</h2>
+        <div class="report-bars">
+          <div class="report-section">
+            <div class="label-between">
+              <span class="hint">Estados de entrega</span>
+              <span class="hint" id="reportStatusLegend">Sin datos aún</span>
+            </div>
+            <div class="stacked-bar" id="reportStatusBar"></div>
+          </div>
+          <div class="report-section">
+            <div class="label-between">
+              <span class="hint">Distribución por tipo Ley 2300</span>
+              <span class="hint" id="reportTypeLegend">Sin datos aún</span>
+            </div>
+            <div class="stacked-bar" id="reportTypeBar"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="label-between" style="margin-bottom:12px;">
+          <h2>Registro de auditoría y entregas (<span id="historyCount">0</span>)</h2>
+          <div class="actions">
+            <button class="btn btn-secondary btn-sm" id="btnExportHistory">Exportar CSV</button>
+            <button class="btn btn-secondary btn-sm" id="btnRefreshHistory">Actualizar</button>
+          </div>
+        </div>
+        <div class="filter-bar">
+          <input id="historySearch" type="text" placeholder="Buscar destinatario, número, texto o motivo..." />
+          <select id="historyStatusFilter">
+            <option value="ALL">Todos los estados</option>
+            <option value="sent">Enviados reales</option>
+            <option value="simulated">Simulados</option>
+            <option value="blocked">Bloqueados</option>
+            <option value="failed">Fallidos</option>
+          </select>
+          <select id="historyTypeFilter">
+            <option value="ALL">Todos los tipos</option>
+            <option value="transactional">Transaccional</option>
+            <option value="commercial">Comercial</option>
+            <option value="collection">Cobranza</option>
+          </select>
+          <select id="historyProviderFilter">
+            <option value="ALL">Todos los proveedores</option>
+            <option value="vonage">Vonage</option>
+            <option value="simulator">Simulador</option>
+            <option value="onurix">Onurix</option>
+            <option value="hablame">Háblame</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Destinatario</th>
+                <th>Tipo</th>
+                <th>Remitente</th>
+                <th>Mensaje</th>
+                <th>Estado</th>
+                <th>Costo</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: CONFIGURACIÓN -->
+    <section id="tab-settings" class="panel">
+      <div class="two-col">
+        <div class="card">
+          <h2>Proveedor, Marca y Ley 2300</h2>
+          <form id="settingsForm">
+            <div class="field">
+              <label for="sProvider">Proveedor activo</label>
+              <select id="sProvider">
+                <option value="simulator">Simulador Local ($0 COP — para pruebas)</option>
+                <option value="vonage">Vonage SMS API (Trial / Producción)</option>
+                <option value="onurix">Onurix Colombia (API v1 — prepago código corto)</option>
+                <option value="hablame">Háblame Colombia (API v6 — Bearer Token)</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="sBrand">Nombre de tu empresa</label>
+                <input id="sBrand" type="text" required placeholder="MiEmpresa" />
+              </div>
+              <div class="field">
+                <label for="sShortCode">Código corto (4–6 dígitos)</label>
+                <input id="sShortCode" type="text" pattern="\d{4,6}" required placeholder="89024" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="sCost">Tarifa estimada por SMS (COP)</label>
+              <input id="sCost" type="number" min="0" step="1" placeholder="20" />
+            </div>
+
+            <hr class="divider" />
+            <h3>Control de frecuencia Ley 2300 (Comercial / Cobranza)</h3>
+            <div class="checkbox-row">
+              <label><input id="sEnforceFreq" type="checkbox" checked /> Bloquear automáticamente contactos que excedan el límite diario/semanal</label>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="sMaxDay">Máximo por día por contacto</label>
+                <input id="sMaxDay" type="number" min="0" max="10" value="1" />
+              </div>
+              <div class="field">
+                <label for="sMaxWeek">Máximo en 7 días por contacto</label>
+                <input id="sMaxWeek" type="number" min="0" max="30" value="1" />
+              </div>
+            </div>
+
+            <hr class="divider" />
+            <h3>Credenciales Vonage SMS API</h3>
+            <div class="form-row">
+              <div class="field">
+                <label for="sVonageKey">API Key</label>
+                <input id="sVonageKey" type="text" placeholder="Ej. b3ea5b85" />
+              </div>
+              <div class="field">
+                <label for="sVonageSecret">API Secret <span id="vonageSecretStatus" class="hint"></span></label>
+                <input id="sVonageSecret" type="password" placeholder="Dejar vacío para mantener el actual" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="sVonageFrom">Remitente Vonage (hasta 11 caracteres sin espacios)</label>
+              <input id="sVonageFrom" type="text" maxlength="11" placeholder="MiEmpresa" />
+            </div>
+
+            <hr class="divider" />
+            <h3>Credenciales Onurix</h3>
+            <div class="form-row">
+              <div class="field">
+                <label for="sOnurixClient">Client ID</label>
+                <input id="sOnurixClient" type="text" placeholder="Ej. 12345" />
+              </div>
+              <div class="field">
+                <label for="sOnurixKey">API Key <span id="onurixKeyStatus" class="hint"></span></label>
+                <input id="sOnurixKey" type="password" placeholder="Dejar vacío para mantener la actual" />
+              </div>
+            </div>
+
+            <hr class="divider" />
+            <h3>Credenciales Háblame Colombia (API v6)</h3>
+            <div class="field">
+              <label for="sHablameKey">Bearer API Key (<code>hk_...</code>) <span id="hablameKeyStatus" class="hint"></span></label>
+              <input id="sHablameKey" type="password" placeholder="Dejar vacío para mantener la actual" />
+            </div>
+
+            <div class="actions">
+              <button class="btn btn-primary" type="submit">Guardar configuración</button>
+              <button class="btn btn-secondary" type="button" id="btnTestConnection">Probar conexión y ver saldo</button>
+            </div>
+          </form>
+          <div id="settingsStatus" class="hint" style="margin-top:10px;"></div>
+          <div id="connectionTestBox" class="result-box hidden"></div>
+        </div>
+
+        <div class="card">
+          <h2>Integración desde tu propia app (REST API)</h2>
+          <p class="hint">Puedes llamar a este servidor desde cualquier app (n8n, Shopify, WooCommerce, Python, Node, PHP):</p>
+          <pre class="code-block" id="apiCurlExample"></pre>
+
+          <h3 style="margin-top:16px;">Uso real con Vonage SMS API</h3>
+          <ol class="steps-list">
+            <li>Usa el botón <strong>Probar conexión y ver saldo</strong> para verificar tus credenciales de <code>.env</code> y consultar tu saldo en EUR sin enviar SMS.</li>
+            <li>Si tu cuenta Vonage está en modo <strong>Trial</strong>, agrega primero el celular colombiano destino en <em>Vonage Dashboard → Test Numbers</em>.</li>
+            <li>Cada SMS enviado con Vonage registra automáticamente el costo real en EUR y actualiza tu saldo restante.</li>
+          </ol>
+
+          <h3 style="margin-top:16px;">Alternativa código corto local en Colombia</h3>
+          <ol class="steps-list">
+            <li>Crea cuenta prepago en <strong>Onurix</strong> o <strong>Háblame Colombia</strong> (sin cuota fija mensual usando código corto compartido de 5 dígitos).</li>
+            <li>Recarga un paquete inicial (desde ~$20.000 COP te alcanza para cientos de SMS).</li>
+            <li>Copia tu API Key aquí a la izquierda y cambia el proveedor a <em>Onurix</em> o <em>Háblame</em>.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "sms-colombia-app",
+  "version": "1.0.0",
+  "description": "Sistema corporativo de envío de SMS con código corto de 5 dígitos para Colombia (Onurix, Háblame v6, Simulador y cumplimiento Ley 2300).",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/run-tests.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

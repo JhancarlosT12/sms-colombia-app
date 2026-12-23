@@ -1,0 +1,74 @@
+{
+  "settings": {
+    "provider": "vonage",
+    "brandName": "MiEmpresa",
+    "shortCodeDisplay": "89024",
+    "costPerSmsCop": 20,
+    "onurixClient": "",
+    "onurixKey": "",
+    "hablameApiKey": "",
+    "vonageApiKey": "b3ea5b85",
+    "vonageApiSecret": "OhMH7wgb03nPrsRZ",
+    "vonageFrom": "MiEmpresa",
+    "enforceLey2300Frequency": true,
+    "maxCommercialPerDay": 1,
+    "maxCommercialPerWeek": 1
+  },
+  "contacts": [
+    {
+      "id": "cnt-demo-1",
+      "name": "Camila Rojas (Demo)",
+      "phone": "3001234567",
+      "e164": "573001234567",
+      "tag": "VIP",
+      "optIn": true,
+      "excludedRne": false,
+      "createdAt": "2026-12-23T03:56:11.005Z"
+    },
+    {
+      "id": "cnt-demo-2",
+      "name": "Andres Mejía (Demo)",
+      "phone": "3159876543",
+      "e164": "573159876543",
+      "tag": "Clientes",
+      "optIn": true,
+      "excludedRne": false,
+      "createdAt": "2026-12-23T03:56:11.005Z"
+    },
+    {
+      "id": "cnt-demo-3",
+      "name": "Laura Gómez (Excluida RNE)",
+      "phone": "3205551212",
+      "e164": "573205551212",
+      "tag": "Clientes",
+      "optIn": true,
+      "excludedRne": true,
+      "createdAt": "2026-12-23T03:56:11.005Z"
+    }
+  ],
+  "templates": [],
+  "messages": [
+    {
+      "id": "msg-65d8005be0",
+      "createdAt": "2026-12-23T03:57:01.898Z",
+      "recipientName": "Cliente",
+      "to": "+57 321 793 2072",
+      "e164": "573217932072",
+      "messageType": "transactional",
+      "text": "MiEmpresa: Hola probando 482910. Valido por 5 minutos. No lo compartas con nadie.",
+      "provider": "vonage",
+      "providerMessageId": "c72e4809-5ecf-48ae-98b8-191e97853bb1",
+      "shortCode": "MiEmpresa",
+      "status": "sent",
+      "reason": "Entregado a pasarela",
+      "segments": 1,
+      "encoding": "GSM-7",
+      "estimatedCostCop": 20,
+      "providerCost": 0.05673,
+      "providerCurrency": "EUR",
+      "remainingBalance": 1.71635,
+      "scheduledJobId": null
+    }
+  ],
+  "scheduled": []
+}
